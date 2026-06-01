@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FocusDeck 개발 일지</title>
+    <style>
+      :root {
+        color: #e8edf2;
+        background: #101113;
+        font-family:
+          Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        background: #101113;
+        color: #e8edf2;
+        line-height: 1.65;
+      }
+
+      main {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 48px 24px 72px;
+      }
+
+      header {
+        margin-bottom: 42px;
+        border-bottom: 1px solid #2a3038;
+        padding-bottom: 28px;
+      }
+
+      h1,
+      h2,
+      h3 {
+        color: #ffffff;
+        line-height: 1.25;
+        letter-spacing: 0;
+      }
+
+      h1 {
+        margin: 0 0 12px;
+        font-size: 38px;
+      }
+
+      h2 {
+        margin: 42px 0 14px;
+        font-size: 24px;
+        border-left: 4px solid #88d7c2;
+        padding-left: 12px;
+      }
+
+      h3 {
+        margin: 26px 0 10px;
+        font-size: 18px;
+      }
+
+      p {
+        margin: 0 0 14px;
+      }
+
+      ul,
+      ol {
+        margin: 10px 0 18px;
+        padding-left: 24px;
+      }
+
+      li {
+        margin: 6px 0;
+      }
+
+      code {
+        border-radius: 5px;
+        background: #1b2027;
+        color: #bcebdd;
+        padding: 2px 6px;
+        font-family: "Cascadia Code", Consolas, monospace;
+        font-size: 0.92em;
+      }
+
+      pre {
+        overflow-x: auto;
+        border: 1px solid #2c333d;
+        border-radius: 8px;
+        background: #0b0d10;
+        padding: 14px 16px;
+      }
+
+      pre code {
+        background: transparent;
+        padding: 0;
+      }
+
+      .summary {
+        color: #b6c1cc;
+        font-size: 16px;
+      }
+
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 18px;
+      }
+
+      .tag {
+        border: 1px solid #33404b;
+        border-radius: 999px;
+        padding: 5px 10px;
+        color: #cbd5df;
+        background: #171b20;
+        font-size: 13px;
+      }
+
+      .entry {
+        margin: 18px 0;
+        border: 1px solid #2a3038;
+        border-radius: 8px;
+        background: #15181d;
+        padding: 18px;
+      }
+
+      .label {
+        color: #88d7c2;
+        font-weight: 700;
+      }
+
+      .status-ok {
+        color: #99e6b3;
+        font-weight: 700;
+      }
+
+      .status-warn {
+        color: #ffd27a;
+        font-weight: 700;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 14px 0 24px;
+        overflow: hidden;
+        border-radius: 8px;
+      }
+
+      th,
+      td {
+        border: 1px solid #2a3038;
+        padding: 10px 12px;
+        text-align: left;
+        vertical-align: top;
+      }
+
+      th {
+        color: #ffffff;
+        background: #1d232b;
+      }
+
+      td {
+        background: #14181e;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>FocusDeck 개발 일지</h1>
+        <p class="summary">
+          Electron, React, TypeScript, Vite 기반으로 YouTube Music preset을 한 번 저장하고 작은 항상 위 위젯에서
+          재생을 제어하는 데스크톱 앱 MVP를 만든 기록이다.
+        </p>
+        <div class="meta">
+          <span class="tag">Project: FocusDeck</span>
+          <span class="tag">Stack: Electron + React + TypeScript + Vite</span>
+          <span class="tag">Storage: Local JSON</span>
+          <span class="tag">Target: Windows portable exe</span>
+        </div>
+      </header>
+      <section>
+  <h2>0. 문제 정의</h2>
+  <div class="entry">
+    <p>
+      작업을 시작하기 전에 YouTube Music을 열면 음악을 고르는 과정에서 추천 피드, 아티스트 탐색, 영상 탐색으로 쉽게 새어 나간다.
+      FocusDeck은 이 탐색 단계를 제거하기 위해 만든 초경량 always-on-top 음악 preset launcher다.
+    </p>
+    <p>
+      핵심 목표는 음악 플레이어를 새로 만드는 것이 아니라, 미리 저장한 preset을 한 번의 클릭으로 실행해 작업 시작 마찰을 줄이는 것이다.
+    </p>
+  </div>
+</section>
+<section>
+  <h2>0-1. 아키텍처</h2>
+  <div class="entry">
+    <pre><code>Renderer UI
+  ↓ IPC
+Preload API
+  ↓
+Electron Main Process
+  ├─ ConfigStore
+  ├─ Main Window
+  ├─ Mini Widget Window
+  ├─ Tray
+  └─ PlayerController
+        ↓ executeJavaScript
+     YouTube Music BrowserWindow
+        ↓
+     youtubeMusicAdapter selectors</code></pre>
+  </div>
+</section>
+<section>
+  <h2>0-2. 핵심 설계 판단</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>판단</th>
+        <th>이유</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Electron 선택</td>
+        <td>always-on-top 위젯, tray, global desktop UX를 구현하기 위해 브라우저 확장보다 적합했다.</td>
+      </tr>
+      <tr>
+        <td>preset URL 방식</td>
+        <td>검색/추천 탐색을 줄이는 것이 목적이므로 앱 안에 검색 기능을 넣지 않았다.</td>
+      </tr>
+      <tr>
+        <td>preload + IPC 분리</td>
+        <td>renderer에 Node API를 직접 노출하지 않고 필요한 기능만 제한적으로 제공하기 위해 사용했다.</td>
+      </tr>
+      <tr>
+        <td>selector adapter 분리</td>
+        <td>YouTube Music DOM 변경에 대비해 selector를 한 파일에 모아 유지보수성을 높였다.</td>
+      </tr>
+      <tr>
+        <td>공식 API 미사용</td>
+        <td>YouTube Data API는 메타데이터 조회에는 적합하지만 YouTube Music 웹 세션의 데스크톱 재생 제어 목적과 다르다.</td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+      <section>
+        <h2>1. 최초 구현</h2>
+        <div class="entry">
+          <p><span class="label">목표:</span> 브라우징 없이 저장된 YouTube Music preset을 바로 실행하는 미니 위젯 앱 구현.</p>
+          <ul>
+            <li>Electron main process, preload, renderer UI를 분리했다.</li>
+            <li>Node API를 renderer에 직접 노출하지 않고 preload에서 안전한 IPC API만 공개했다.</li>
+            <li>설정은 로컬 JSON 파일에 저장하도록 <code>ConfigStore</code>를 만들었다.</li>
+            <li>YouTube Music 제어 로직은 <code>playerController.ts</code>로 분리했다.</li>
+            <li>DOM selector는 <code>youtubeMusicAdapter.ts</code>에 모았다.</li>
+            <li>Setup, Settings, MiniWidget 화면을 React 컴포넌트로 구현했다.</li>
+          </ul>
+        </div>
+
+        <div class="entry">
+          <p><span class="label">초기 검증:</span></p>
+          <pre><code>npm run typecheck
+npm run lint
+npm run build</code></pre>
+          <p class="status-ok">최종적으로 모두 통과했다.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>2. ERR_ABORTED 로딩 오류</h2>
+        <div class="entry">
+          <p><span class="label">발생한 에러:</span></p>
+          <pre><code>Error invoking remote method 'focus:start':
+Error: ERR_ABORTED (-3) loading 'https://www.youtube.com/musicpremium'</code></pre>
+          <p>
+            YouTube가 로그인 또는 Premium 안내 페이지로 리다이렉트하면서 Electron의 <code>loadURL()</code>이
+            <code>ERR_ABORTED</code>를 던졌다. 실제로는 후속 페이지로 이동 중인데 앱은 이것을 치명 오류로 처리했다.
+          </p>
+        </div>
+
+        <div class="entry">
+          <p><span class="label">수정 방법:</span></p>
+          <ul>
+            <li><code>playerController.ts</code>에 <code>loadUrlSafely()</code>를 추가했다.</li>
+            <li><code>ERR_ABORTED</code> 또는 errno <code>-3</code>는 복구 가능한 내비게이션 중단으로 처리했다.</li>
+            <li>다른 오류는 그대로 throw해서 실제 문제를 숨기지 않게 했다.</li>
+          </ul>
+          <p class="status-ok">결과: 리다이렉트 중에도 앱 흐름이 끊기지 않게 되었다.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>3. YouTube Premium 로그인 페이지 문제</h2>
+        <div class="entry">
+          <p><span class="label">문제:</span> 사용자는 YouTube Premium 계정을 쓰고 있지만 Electron 안에서는 로그인되어 있지 않았다.</p>
+          <p>
+            Chrome이나 Edge의 로그인 세션은 Electron 앱과 공유되지 않는다. 따라서 FocusDeck의 내장 BrowserWindow에서
+            별도로 로그인해야 했다.
+          </p>
+        </div>
+
+        <div class="entry">
+          <p><span class="label">수정 시도 및 해결:</span></p>
+          <ul>
+            <li>플레이어 창에 <code>partition: 'persist:focusdeck-player'</code>를 설정했다.</li>
+            <li>한 번 로그인하면 Electron 세션이 유지되도록 했다.</li>
+            <li><code>Open YouTube Music Login</code> 버튼을 추가했다.</li>
+            <li>Premium/Login 페이지로 이동하면 숨겨진 창에서 실패하지 않고 플레이어 창을 보여주도록 했다.</li>
+          </ul>
+          <p class="status-ok">결과: Electron 플레이어 창에서 로그인 후 세션이 유지되었다.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>4. Playlist URL 검증 오류</h2>
+        <div class="entry">
+          <p><span class="label">발생한 에러:</span></p>
+          <pre><code>Error: Use a playlist URL that includes a list parameter.</code></pre>
+          <p>
+            초기 구현은 모든 저장 URL을 playlist로만 간주했고, <code>list=...</code>가 없는 URL을 전부 거부했다.
+            하지만 FocusDeck에는 playlist뿐 아니라 track, album, artist, video 같은 일반 YouTube Music URL도 preset으로
+            저장할 수 있어야 했다.
+          </p>
+        </div>
+
+        <div class="entry">
+          <p><span class="label">수정 방법:</span></p>
+          <ul>
+            <li>모델을 <code>playlistUrl</code>에서 <code>presetUrl</code>로 변경했다.</li>
+            <li><code>normalizeYoutubeMusicPlaylistUrl</code>을 <code>normalizeYoutubePresetUrl</code>로 이름 변경했다.</li>
+            <li>기존 <code>playlistUrl</code> 설정은 읽을 수 있도록 backward compatibility를 유지했다.</li>
+            <li>UI 문구도 <code>Playlist URL</code>에서 <code>Preset URL</code>로 바꿨다.</li>
+          </ul>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>입력 URL</th>
+              <th>정규화 결과</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>https://www.youtube.com/playlist?list=PL123</code></td>
+              <td><code>https://music.youtube.com/playlist?list=PL123</code></td>
+            </tr>
+            <tr>
+              <td><code>https://www.youtube.com/watch?v=VIDEO123</code></td>
+              <td><code>https://music.youtube.com/watch?v=VIDEO123</code></td>
+            </tr>
+            <tr>
+              <td><code>https://youtu.be/VIDEO123</code></td>
+              <td><code>https://music.youtube.com/watch?v=VIDEO123</code></td>
+            </tr>
+            <tr>
+              <td><code>https://music.youtube.com/browse/MPREb_EXAMPLE</code></td>
+              <td>그대로 유지</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="entry">
+          <p><span class="label">최종 오류 조건:</span></p>
+          <ul>
+            <li>URL 형식이 아님</li>
+            <li>허용된 YouTube host가 아님</li>
+            <li>사용 가능한 video id, playlist id, browse path가 없음</li>
+          </ul>
+          <p class="status-ok">결과: 유효한 일반 YouTube/YouTube Music preset URL 저장이 가능해졌다.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>5. 실행 파일 패키징</h2>
+        <div class="entry">
+          <p><span class="label">요구사항:</span> 앱을 하나의 실행 파일처럼 사용할 수 있게 만들기.</p>
+          <ul>
+            <li><code>electron-builder</code>를 추가했다.</li>
+            <li><code>package:win</code> 스크립트를 추가했다.</li>
+            <li>Windows portable exe target을 설정했다.</li>
+          </ul>
+          <pre><code>npm run package:win</code></pre>
+        </div>
+
+        <div class="entry">
+          <p><span class="label">발생한 패키징 에러 1:</span></p>
+          <pre><code>Package "electron" is only allowed in "devDependencies".</code></pre>
+          <p><span class="label">해결:</span> <code>electron</code>, <code>electron-vite</code>, <code>@vitejs/plugin-react</code>를 devDependencies로 이동했다.</p>
+        </div>
+
+        <div class="entry">
+          <p><span class="label">발생한 패키징 에러 2:</span></p>
+          <pre><code>Cannot create symbolic link ... winCodeSign ... libcrypto.dylib</code></pre>
+          <p>
+            Windows 환경에서 electron-builder의 코드서명 도구 압축 해제 중 심볼릭 링크 권한 문제가 발생했다.
+          </p>
+          <p><span class="label">해결:</span> 코드서명 자동 탐색을 끄고 실행 파일 편집 서명을 비활성화했다.</p>
+          <pre><code>CSC_IDENTITY_AUTO_DISCOVERY=false
+signAndEditExecutable: false</code></pre>
+        </div>
+
+        <div class="entry">
+          <p><span class="label">최종 결과:</span></p>
+          <pre><code>C:\Users\henry\desktop\focusdeck\release\FocusDeck-0.1.0-portable.exe</code></pre>
+          <p class="status-ok">Windows portable 실행 파일 생성에 성공했다.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>6. 창 닫기와 트레이 문제</h2>
+        <div class="entry">
+          <p><span class="label">문제 1:</span> 앱 창을 닫으면 앱이 강제 종료됐다.</p>
+          <p>
+            원인은 <code>window-all-closed</code>에서 Windows에서도 <code>app.quit()</code>을 호출하던 구조였다.
+          </p>
+          <p><span class="label">해결:</span> 메인 창의 close 이벤트를 가로채서 종료 대신 hide 처리하도록 변경했다.</p>
+        </div>
+
+        <div class="entry">
+          <p><span class="label">문제 2:</span> 트레이 아이콘이 보이지 않았다.</p>
+          <p>
+            최초 구현은 SVG data URL을 트레이 아이콘으로 사용했다. Windows 트레이에서는 이 방식이 안정적으로 표시되지 않을 수 있다.
+          </p>
+          <p><span class="label">해결:</span> PNG base64 data URL 기반 아이콘으로 교체했다.</p>
+        </div>
+
+        <div class="entry">
+          <p><span class="label">문제 3:</span> 위젯에서 최소화 버튼을 누르면 사라졌다.</p>
+          <p>
+            위젯 창은 <code>skipTaskbar: true</code>라 작업표시줄에 표시되지 않는다. 그런데 <code>minimize()</code>를 호출하니
+            사용자가 복구할 경로를 찾기 어려웠다.
+          </p>
+          <p><span class="label">해결:</span> 위젯의 <code>-</code> 버튼을 최소화가 아니라 “위젯 숨기기 + 메인 창 표시”로 변경했다.</p>
+          <p class="status-ok">결과: 위젯을 숨겨도 FocusDeck 메인 창에서 다시 제어할 수 있다.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>7. 현재 사용 방법</h2>
+        <ol>
+          <li><code>FocusDeck-0.1.0-portable.exe</code>를 실행한다.</li>
+          <li>처음이면 <code>Open YouTube Music Login</code>으로 Electron 플레이어 창에서 로그인한다.</li>
+          <li>YouTube Music preset URL을 저장한다.</li>
+          <li><code>Start Focus</code>를 누른다.</li>
+          <li>작은 항상 위 위젯에서 재생/일시정지, 다음 곡, 플레이어 열기를 사용한다.</li>
+        </ol>
+
+        <h3>트레이 동작</h3>
+        <ul>
+          <li>메인 창 닫기: 앱 종료가 아니라 숨김 처리</li>
+          <li>트레이 아이콘 클릭: FocusDeck 다시 열기</li>
+          <li>트레이 메뉴 <code>Open FocusDeck</code>: 메인 창 열기</li>
+          <li>트레이 메뉴 <code>Quit</code>: 앱 종료</li>
+        </ul>
+      </section>
+
+      <section>
+        <h2>8. 최종 검증 명령어</h2>
+        <pre><code>npm run typecheck
+npm run lint
+npm run build
+npm run package:win</code></pre>
+        <p class="status-ok">마지막 패키징까지 통과했고 portable exe가 생성되었다.</p>
+      </section>
+
+      <section>
+        <h2>9. 남은 개선 사항</h2>
+        <ul>
+          <li>정식 앱 아이콘 추가</li>
+          <li>트레이 아이콘을 별도 asset 파일로 관리</li>
+          <li>설치형 NSIS installer 옵션 추가</li>
+          <li>URL normalization unit test 환경 추가</li>
+          <li>위젯 복구 UX 개선</li>
+          <li>코드서명 인증서 적용</li>
+        </ul>
+      </section>
+      <section>
+        <h2>10. 공개 MVP 릴리스 하드닝</h2>
+        <div class="entry">
+          <p><span class="label">목표:</span> 현재 FocusDeck 코드베이스를 공개 MVP로 보여줄 수 있는 수준으로 정리하고, 큰 기능 추가 없이 안정성과 설명력을 높였다.</p>
+          <ul>
+            <li>URL 정규화 로직에 자동 테스트를 추가했다.</li>
+            <li>README를 포트폴리오 발표용 구조로 재작성했다.</li>
+            <li>UI 문구를 <code>Preset URL</code> 중심으로 통일했다.</li>
+            <li><code>one preset, one click, no browsing</code> 제품 철학을 README와 UI에 명확히 반영했다.</li>
+            <li>닫히거나 파괴된 Electron 창 객체를 재사용하지 않도록 window manager 방어 로직을 추가했다.</li>
+          </ul>
+        </div>
+
+        <div class="entry">
+          <p><span class="label">추가한 테스트:</span></p>
+          <p><code>src/main/youtubeMusicAdapter.test.ts</code>를 추가하고 Vitest를 도입했다.</p>
+          <ul>
+            <li><code>music.youtube.com/playlist?list=...</code></li>
+            <li><code>youtube.com/playlist?list=...</code></li>
+            <li><code>music.youtube.com/watch?v=...</code></li>
+            <li><code>youtube.com/watch?v=...</code></li>
+            <li><code>youtu.be/VIDEO_ID</code></li>
+            <li><code>music.youtube.com/browse/...</code></li>
+            <li>잘못된 URL, HTTP URL, 지원하지 않는 host, Premium/Login 페이지, preset 데이터가 없는 URL</li>
+          </ul>
+          <pre><code>npm run test</code></pre>
+          <p class="status-ok">결과: 1개 테스트 파일, 13개 테스트 통과.</p>
+        </div>
+
+        <div class="entry">
+          <p><span class="label">README 재작성:</span></p>
+          <p>README를 다음 구조로 다시 정리했다.</p>
+          <ul>
+            <li>Problem</li>
+            <li>Solution</li>
+            <li>Architecture</li>
+            <li>Why No YouTube Music API</li>
+            <li>MVP Features</li>
+            <li>Known Limitations</li>
+            <li>How To Run</li>
+            <li>How To Package</li>
+            <li>Manual Test Checklist</li>
+            <li>Automated Tests</li>
+            <li>Roadmap</li>
+          </ul>
+          <p class="status-ok">결과: 프로젝트 목적, 기술 선택 이유, 제한 사항, 실행/패키징 방법을 포트폴리오용으로 설명할 수 있게 되었다.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>11. 추가 안정성 점검</h2>
+        <div class="entry">
+          <p><span class="label">점검한 크래시 방어 항목:</span></p>
+          <ul>
+            <li>Preset URL이 비어 있을 때 controlled error를 반환한다.</li>
+            <li>track metadata를 읽지 못하면 <code>Unknown track</code>, <code>Unknown artist</code>를 표시한다.</li>
+            <li>YouTube Music 로그인 중 redirect로 <code>ERR_ABORTED (-3)</code>가 발생해도 앱 흐름이 끊기지 않는다.</li>
+            <li>player window가 hidden 상태여도 IPC 명령이 앱을 죽이지 않는다.</li>
+            <li>BrowserWindow가 닫히거나 destroyed 상태가 되면 새 창을 생성하도록 보강했다.</li>
+          </ul>
+        </div>
+
+        <div class="entry">
+          <p><span class="label">실행한 검증 명령어:</span></p>
+          <pre><code>npm run test
+npm run typecheck
+npm run lint
+npm run build</code></pre>
+          <p class="status-ok">결과: 모두 통과.</p>
+        </div>
+      </section>
+
+      <section>
+        <h2>12. 패키징 재시도와 최종 완료</h2>
+        <div class="entry">
+          <p><span class="label">문제:</span> 공개 MVP 하드닝 후 <code>npm run package:win</code>을 실행했지만 portable exe 생성 단계에서 타임아웃이 발생했다.</p>
+          <p>
+            확인 결과 기존 <code>FocusDeck</code> 프로세스가 여러 개 실행 중이었고,
+            <code>release/FocusDeck-0.1.0-portable.exe</code> 출력 파일이 잠겨 있을 가능성이 높았다.
+          </p>
+        </div>
+
+        <div class="entry">
+          <p><span class="label">수정 및 해결:</span></p>
+          <ul>
+            <li>README의 packaging 섹션에 실행 중인 FocusDeck을 종료한 뒤 패키징하라는 안내를 추가했다.</li>
+            <li>사용자가 Electron/FocusDeck 프로세스를 모두 종료한 뒤 <code>npm run package:win</code>을 다시 실행했다.</li>
+          </ul>
+          <pre><code>npm run package:win</code></pre>
+          <p class="status-ok">결과: Windows portable exe 생성 성공.</p>
+        </div>
+
+        <div class="entry">
+          <p><span class="label">최종 산출물:</span></p>
+          <pre><code>C:\Users\henry\desktop\focusdeck\release\FocusDeck-0.1.0-portable.exe</code></pre>
+          <ul>
+            <li>파일 크기: <code>71,637,108 bytes</code></li>
+            <li>수정 시간: <code>2026-06-01 오후 9:05:38</code></li>
+          </ul>
+          <p class="status-ok">결과: 못 끝냈던 패키징 작업까지 완료되었다.</p>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
