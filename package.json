@@ -1,0 +1,62 @@
+{
+  "name": "focusdeck",
+  "version": "0.1.0",
+  "description": "Minimal always-on-top YouTube Music focus widget.",
+  "author": "FocusDeck",
+  "main": "out/main/main.js",
+  "type": "module",
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "npm run typecheck && electron-vite build",
+    "package:win": "npm run build && set CSC_IDENTITY_AUTO_DISCOVERY=false&& electron-builder --win portable",
+    "dist": "npm run package:win",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "lint": "eslint src electron.vite.config.ts"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.28.0",
+    "@types/node": "^20.14.15",
+    "@types/react": "^18.3.3",
+    "@types/react-dom": "^18.3.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "electron": "^31.7.7",
+    "electron-builder": "^26.8.1",
+    "electron-vite": "^2.3.0",
+    "eslint": "^9.28.0",
+    "typescript": "^5.5.4",
+    "typescript-eslint": "^8.33.1",
+    "vite": "^5.4.19",
+    "vitest": "^4.1.7"
+  },
+  "build": {
+    "appId": "com.focusdeck.app",
+    "productName": "FocusDeck",
+    "forceCodeSigning": false,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "portable": {
+      "artifactName": "FocusDeck-${version}-portable.exe"
+    }
+  }
+}
